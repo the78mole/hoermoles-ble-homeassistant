@@ -30,7 +30,7 @@ from custom_components.hoermoles_ble.handoff import (
     encrypt_envelope,
 )
 
-from .conftest import ADDRESS, KEY_DATA, OTHER_ADDRESS, ROOT_KEY, bundle_text, full_payload, service_info
+from .conftest import ADDRESS, KEY_DATA, OTHER_ADDRESS, ROOT_KEY, bundle_text, full_payload, merged_raw, service_info
 
 
 @pytest.fixture(autouse=True)
@@ -97,6 +97,19 @@ async def test_sensors_only(hass: HomeAssistant) -> None:
     # coordinator learns it later from the full advertisement.
     assert result["title"] == f"Hörmann {ADDRESS}"
     assert result["data"] == {}
+
+
+async def test_sensors_only_from_merged_advertisement(hass: HomeAssistant) -> None:
+    """Both packets in one raw blob (advertisement + scan response) tell the model right away."""
+    short, long = full_payload()[:6], full_payload()[6:23]
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_BLUETOOTH}, data=service_info(long, raw=merged_raw(short, long))
+    )
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    result = await _choose(hass, result, "sensors_only")
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == f"Supramatic Serie 4 {ADDRESS}"
+    assert result["data"][CONF_PRODUCT_NAME] == "Supramatic Serie 4"
 
 
 async def test_discovery_already_configured(hass: HomeAssistant, entry_with_key: MockConfigEntry) -> None:

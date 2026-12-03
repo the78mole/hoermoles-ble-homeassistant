@@ -45,6 +45,7 @@ from .const import (
     DOMAIN,
     MANUFACTURER_ID,
 )
+from .coordinator import hoermann_payloads
 from .handoff import HandoffSession, async_get_registry
 
 CONF_BUNDLE = "bundle"
@@ -67,10 +68,9 @@ def _product_data(info: AdvertisementInfo | None) -> dict[str, Any]:
 
 
 def _parse_service_info(service_info: BluetoothServiceInfoBleak) -> AdvertisementInfo | None:
-    payload = service_info.manufacturer_data.get(MANUFACTURER_ID)
-    if payload is None:
+    if not (payloads := hoermann_payloads(service_info)):
         return None
-    return AdvertisementInfo.from_scan(service_info.address, service_info.rssi, [payload])
+    return AdvertisementInfo.from_scan(service_info.address, service_info.rssi, payloads)
 
 
 class HoermolesConfigFlow(ConfigFlow, domain=DOMAIN):

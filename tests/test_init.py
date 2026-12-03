@@ -26,7 +26,7 @@ from custom_components.hoermoles_ble.const import (
     DOMAIN,
 )
 
-from .conftest import ADDRESS, SERIAL, inject, long_packet, short_packet
+from .conftest import ADDRESS, SERIAL, inject, long_packet, merged_raw, short_packet
 
 COVER = "cover.garage"
 POSITION = "sensor.garage_position"
@@ -85,6 +85,19 @@ async def test_both_packets_learn_product_and_flags(
     device = device_registry.async_get_device_by_identifier((DOMAIN, ADDRESS), entry_sensors_only.entry_id)
     assert device.model == "Supramatic Serie 4"
     assert device.serial_number == str(SERIAL)
+
+
+async def test_merged_advertisement_and_scan_response(hass: HomeAssistant, entry_sensors_only: MockConfigEntry) -> None:
+    """A scanner that forwards advertisement + scan response as one blob leaves
+    only the long packet in `manufacturer_data`; the short one is only in `raw`."""
+    await _setup(hass, entry_sensors_only)
+    short, long = short_packet(position=30, low_battery=True), long_packet(position=30)
+    inject(hass, long, raw=merged_raw(short, long))
+    await hass.async_block_till_done()
+
+    assert hass.states.get(BATTERY).state == "on"
+    assert hass.states.get(POSITION).state == "30.0"
+    assert entry_sensors_only.data[CONF_PRODUCT_CLASS] == 2
 
 
 async def test_moving_from_status_flag_then_position(
